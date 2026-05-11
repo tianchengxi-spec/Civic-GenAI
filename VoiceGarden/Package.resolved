@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "llama.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/mattt/llama.swift",
+      "state" : {
+        "revision" : "a18807c6d6e1d613fe6ade164f96e66eddb83c88",
+        "version" : "2.9030.0"
+      }
+    }
+  ],
+  "version" : 2
+}

@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Civic GenAI Prototype}/VoiceGarden",
+            "name": "Debug VoiceGarden (VoiceGarden)",
+            "target": "VoiceGarden",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug VoiceGarden (VoiceGarden)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Civic GenAI Prototype}/VoiceGarden",
+            "name": "Release VoiceGarden (VoiceGarden)",
+            "target": "VoiceGarden",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release VoiceGarden (VoiceGarden)"
+        }
+    ]
+}

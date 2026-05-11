@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+.swiftpm/
+Packages/
+DerivedData/
+
+# 屏蔽所有模型权重文件
+models/
+*.safetensors
+*.bin
+*.gguf

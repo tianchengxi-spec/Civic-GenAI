@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Civic GenAI Prototype — Information Architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,700;1,9..144,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --soil: #1a1712;
+    --bark: #2c2620;
+    --clay: #3d3429;
+    --leaf: #4a7c59;
+    --leaf-light: #6aad7a;
+    --moss: #3a5a40;
+    --root: #8b6f47;
+    --root-light: #b8956a;
+    --petal-red: #c45a4a;
+    --petal-blue: #4a7a9c;
+    --petal-grey: #7a7870;
+    --sand: #e8dcc8;
+    --cream: #f5f0e6;
+    --white: #faf8f4;
+    --text: #1a1712;
+    --text-mid: #5c5448;
+    --text-light: #8a8278;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    z-index: 9999;
+  }
+
+  /* Header */
+  .header {
+    padding: 48px 48px 0;
+    max-width: 1400px;
+    margin: 0 auto;
+    animation: fadeUp 0.8s ease-out both;
+  }
+
+  .header-label {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--leaf);
+    margin-bottom: 12px;
+  }
+
+  .header h1 {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(28px, 4vw, 44px);
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--soil);
+    max-width: 700px;
+  }
+
+  .header p {
+    margin-top: 14px;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--text-mid);
+    max-width: 620px;
+  }
+
+  .meta-bar {
+    display: flex;
+    gap: 28px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  .meta-item {
+    font-size: 12px;
+    color: var(--text-light);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .meta-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* Main canvas */
+  .canvas {
+    max-width: 1400px;
+    margin: 40px auto;
+    padding: 0 48px 80px;
+  }
+
+  /* Section titles */
+  .section-title {
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--soil);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-title::before {
+    content: '';
+    width: 20px;
+    height: 2px;
+    background: var(--leaf);
+    display: inline-block;
+  }
+
+  /* System overview grid */
+  .system-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 48px;
+    animation: fadeUp 0.8s ease-out 0.15s both;
+  }
+
+  @media (max-width: 900px) {
+    .system-grid { grid-template-columns: 1fr; }
+  }
+
+  .app-card {
+    background: var(--white);
+    border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 14px;
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .app-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(26, 23, 18, 0.08);
+  }
+
+  .app-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+
+  .app-card.voice-garden::before { background: linear-gradient(90deg, var(--leaf), var(--leaf-light)); }
+  .app-card.leesplank::before { background: linear-gradient(90deg, var(--root), var(--root-light)); }
+
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .card-icon {
+    width: 36px; height: 36px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+  }
+
+  .voice-garden .card-icon { background: rgba(74, 124, 89, 0.1); }
+  .leesplank .card-icon { background: rgba(139, 111, 71, 0.1); }
+
+  .card-tech {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: rgba(0,0,0,0.04);
+    color: var(--text-light);
+  }
+
+  .card-name {
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .card-desc {
+    font-size: 13px;
+    color: var(--text-mid);
+    line-height: 1.55;
+    margin-bottom: 18px;
+  }
+
+  /* IA Tree */
+  .ia-tree {
+    padding-left: 0;
+    list-style: none;
+  }
+
+  .ia-tree li {
+    position: relative;
+    padding: 7px 0 7px 22px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text-mid);
+  }
+
+  .ia-tree li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 15px;
+    width: 12px;
+    height: 1.5px;
+    background: var(--sand);
+  }
+
+  .ia-tree li::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 1.5px;
+    background: var(--sand);
+  }
+
+  .ia-tree li:last-child::after {
+    bottom: calc(100% - 16px);
+  }
+
+  .ia-node {
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .ia-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 4px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+
+  .tag-view { background: rgba(74, 124, 89, 0.1); color: var(--leaf); }
+  .tag-data { background: rgba(139, 111, 71, 0.1); color: var(--root); }
+  .tag-control { background: rgba(196, 90, 74, 0.1); color: var(--petal-red); }
+  .tag-transparency { background: rgba(74, 122, 156, 0.1); color: var(--petal-blue); }
+  .tag-state { background: rgba(122, 120, 112, 0.1); color: var(--petal-grey); }
+
+  /* Deep IA section */
+  .deep-ia {
+    margin-top: 48px;
+    animation: fadeUp 0.8s ease-out 0.3s both;
+  }
+
+  .layer-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    margin-bottom: 48px;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  @media (max-width: 1100px) {
+    .layer-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  @media (max-width: 700px) {
+    .layer-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .layer-col {
+    background: var(--white);
+    padding: 24px 20px;
+    min-height: 280px;
+    position: relative;
+  }
+
+  .layer-col::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+
+  .layer-col:nth-child(1)::after { background: var(--leaf); }
+  .layer-col:nth-child(2)::after { background: var(--root); }
+  .layer-col:nth-child(3)::after { background: var(--leaf-light); }
+  .layer-col:nth-child(4)::after { background: var(--petal-red); }
+  .layer-col:nth-child(5)::after { background: var(--petal-blue); }
+
+  .layer-num {
+    font-family: 'Fraunces', serif;
+    font-size: 32px;
+    font-weight: 300;
+    color: rgba(0,0,0,0.08);
+    margin-bottom: 8px;
+    line-height: 1;
+  }
+
+  .layer-name {
+    font-family: 'Fraunces', serif;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    line-height: 1.3;
+  }
+
+  .layer-sub {
+    font-size: 11px;
+    color: var(--text-light);
+    margin-bottom: 14px;
+    line-height: 1.4;
+  }
+
+  .layer-items {
+    list-style: none;
+    padding: 0;
+  }
+
+  .layer-items li {
+    font-size: 12px;
+    color: var(--text-mid);
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(0,0,0,0.04);
+    line-height: 1.45;
+  }
+
+  .layer-items li:last-child { border-bottom: none; }
+
+  .layer-items .item-label {
+    font-weight: 600;
+    color: var(--text);
+    display: block;
+  }
+
+  /* Control mechanisms */
+  .mechanisms {
+    margin-top: 48px;
+    animation: fadeUp 0.8s ease-out 0.45s both;
+  }
+
+  .mech-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+
+  @media (max-width: 900px) {
+    .mech-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  .mech-card {
+    background: var(--white);
+    border-radius: 12px;
+    padding: 22px;
+    border: 1px solid rgba(0,0,0,0.05);
+    transition: transform 0.2s ease;
+  }
+
+  .mech-card:hover {
+    transform: translateY(-1px);
+  }
+
+  .mech-num {
+    font-family: 'Fraunces', serif;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-light);
+    margin-bottom: 8px;
+  }
+
+  .mech-name {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    line-height: 1.3;
+  }
+
+  .mech-desc {
+    font-size: 12px;
+    color: var(--text-mid);
+    line-height: 1.55;
+    margin-bottom: 12px;
+  }
+
+  .mech-maps {
+    font-size: 11px;
+    color: var(--text-light);
+    padding-top: 10px;
+    border-top: 1px solid rgba(0,0,0,0.05);
+  }
+
+  .mech-maps span {
+    font-weight: 600;
+    color: var(--leaf);
+  }
+
+  /* Infrastructure */
+  .infra {
+    margin-top: 48px;
+    animation: fadeUp 0.8s ease-out 0.6s both;
+  }
+
+  .infra-flow {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    background: var(--white);
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,0.06);
+  }
+
+  .infra-node {
+    flex: 1;
+    padding: 24px 20px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .infra-node:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 20%;
+    bottom: 20%;
+    width: 1px;
+    background: rgba(0,0,0,0.06);
+  }
+
+  .infra-arrow {
+    flex: 0 0 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--sand);
+    font-size: 18px;
+  }
+
+  .infra-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-light);
+    margin-bottom: 6px;
+  }
+
+  .infra-name {
+    font-family: 'Fraunces', serif;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .infra-detail {
+    font-size: 12px;
+    color: var(--text-mid);
+    line-height: 1.5;
+    flex: 1;
+  }
+
+  .infra-tech-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(0,0,0,0.04);
+    color: var(--text-light);
+    margin-top: 8px;
+    margin-right: 4px;
+  }
+
+  /* Data model section */
+  .data-model {
+    margin-top: 48px;
+    animation: fadeUp 0.8s ease-out 0.75s both;
+  }
+
+  .entity-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  @media (max-width: 800px) {
+    .entity-grid { grid-template-columns: 1fr; }
+  }
+
+  .entity-card {
+    background: var(--white);
+    border-radius: 12px;
+    border: 1px solid rgba(0,0,0,0.06);
+    overflow: hidden;
+  }
+
+  .entity-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid rgba(0,0,0,0.04);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .entity-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  .entity-name {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .entity-fields {
+    padding: 12px 20px 16px;
+  }
+
+  .entity-field {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 4px 0;
+    font-size: 12px;
+  }
+
+  .field-name {
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .field-type {
+    font-size: 11px;
+    color: var(--text-light);
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  /* Metaphor mapping */
+  .metaphor {
+    margin-top: 48px;
+    animation: fadeUp 0.8s ease-out 0.9s both;
+  }
+
+  .metaphor-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0;
+    background: var(--white);
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,0.06);
+  }
+
+  .metaphor-col {
+    padding: 24px;
+  }
+
+  .metaphor-col:first-child {
+    background: rgba(74, 124, 89, 0.03);
+  }
+
+  .metaphor-col:last-child {
+    background: rgba(139, 111, 71, 0.03);
+  }
+
+  .metaphor-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 12px;
+    gap: 12px;
+  }
+
+  .metaphor-arrow-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    font-size: 14px;
+    color: var(--sand);
+  }
+
+  .metaphor-col-title {
+    font-family: 'Fraunces', serif;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+  }
+
+  .metaphor-row {
+    padding: 8px 0;
+    font-size: 13px;
+    color: var(--text-mid);
+    border-bottom: 1px dotted rgba(0,0,0,0.06);
+    line-height: 1.4;
+  }
+
+  .metaphor-row:last-child { border-bottom: none; }
+
+  /* Footer */
+  .footer {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 32px 48px 48px;
+    border-top: 1px solid rgba(0,0,0,0.06);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 12px;
+    animation: fadeUp 0.8s ease-out 1s both;
+  }
+
+  .footer-left {
+    font-size: 12px;
+    color: var(--text-light);
+    line-height: 1.6;
+  }
+
+  .footer-right {
+    font-size: 11px;
+    color: var(--text-light);
+    text-align: right;
+  }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Print styles */
+  @media print {
+    body { background: white; }
+    .app-card:hover, .mech-card:hover { transform: none; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-label">Information Architecture</div>
+  <h1>Civic GenAI Prototype</h1>
+  <p>A community-controlled small language model system for DOK Library Delft. The prototype explores how generative AI can serve a civic space while remaining under collective stewardship — transparent, contestable, and shaped by the people it serves.</p>
+  <div class="meta-bar">
+    <div class="meta-item"><span class="meta-dot" style="background:var(--leaf)"></span> VoiceGarden — visualization & control</div>
+    <div class="meta-item"><span class="meta-dot" style="background:var(--root)"></span> LeesplankApp — SLM chat interface</div>
+    <div class="meta-item"><span class="meta-dot" style="background:var(--petal-grey)"></span> Infrastructure — models & training</div>
+  </div>
+</div>
+
+<div class="canvas">
+
+  <!-- 1. Two Application Cards -->
+  <div class="section-title">Prototype Applications</div>
+  <div class="system-grid">
+
+    <!-- VoiceGarden -->
+    <div class="app-card voice-garden">
+      <div class="card-header">
+        <div class="card-icon">&#127793;</div>
+        <div class="card-tech">SwiftUI &middot; macOS 14+</div>
+      </div>
+      <div class="card-name">VoiceGarden</div>
+      <div class="card-desc">An interactive garden-metaphor visualization that clusters community voices into themes, surfaces related library books, and exposes the AI's reasoning to community members for review and control.</div>
+      <ul class="ia-tree">
+        <li><span class="ia-node">ContentView</span> <span class="ia-tag tag-state">Root</span><br>HSplitView layout managing shared GardenState</li>
+        <li><span class="ia-node">IdeaMapView</span> <span class="ia-tag tag-view">View</span><br>
+          Spatial node graph of community voices<br>
+          &emsp;&#8627; ConnectionLines — cosine-similarity edges between voices<br>
+          &emsp;&#8627; IdeaNode — sized by similarity score, colored by theme<br>
+          &emsp;&#8627; FilterCapsules — theme toggle bar (All / per theme)
+        </li>
+        <li><span class="ia-node">DetailPanel</span> <span class="ia-tag tag-view">View</span><br>
+          Contextual sidebar, three tabs:<br>
+          &emsp;&#8627; <strong>Books</strong> — themed book grid + cross-theme browsing<br>
+          &emsp;&#8627; <strong>Control</strong> — system prompt editor, cluster actions, fine-tune queue<br>
+          &emsp;&#8627; <strong>Why?</strong> — clustering rationale, voice list, transparency note
+        </li>
+        <li><span class="ia-node">Models</span> <span class="ia-tag tag-data">Data</span><br>
+          IdeaTheme (3 clusters) &middot; Idea (voice entity) &middot; Book &middot; MockData
+        </li>
+      </ul>
+    </div>
+
+    <!-- LeesplankApp -->
+    <div class="app-card leesplank">
+      <div class="card-header">
+        <div class="card-icon">&#128218;</div>
+        <div class="card-tech">SwiftUI &middot; LLM.swift &middot; llama.cpp</div>
+      </div>
+      <div class="card-name">LeesplankApp</div>
+      <div class="card-desc">A bilingual (EN/NL) chat interface for running local small language models on-device. Primary use case: simplifying Dutch texts to B1 reading level using a community-fine-tuned EuroLLM model.</div>
+      <ul class="ia-tree">
+        <li><span class="ia-node">ContentView</span> <span class="ia-tag tag-state">Root</span><br>Phase-driven routing: idle → loading → ready/error</li>
+        <li><span class="ia-node">SetupView</span> <span class="ia-tag tag-view">View</span><br>
+          Model selector (Leesplank 1.7B / SmolLM3 3B)<br>
+          &emsp;&#8627; Custom .gguf file import via file picker<br>
+          &emsp;&#8627; Language toggle (EN ⇄ NL)
+        </li>
+        <li><span class="ia-node">ChatView</span> <span class="ia-tag tag-view">View</span><br>
+          Streaming message interface<br>
+          &emsp;&#8627; Toolbar — model info, language, stop, clear<br>
+          &emsp;&#8627; MessageRow — user/assistant with role labels<br>
+          &emsp;&#8627; LiveResponseRow — real-time token stream
+        </li>
+        <li><span class="ia-node">AppState</span> <span class="ia-tag tag-state">State</span><br>
+          Model lifecycle, chat history, generation state
+        </li>
+        <li><span class="ia-node">Strings (L)</span> <span class="ia-tag tag-data">i18n</span><br>
+          All user-facing strings, keyed by AppLanguage (EN/NL)
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 2. Five-Layer System Architecture -->
+  <div class="deep-ia">
+    <div class="section-title">System Architecture — Five Layers</div>
+    <div class="layer-grid">
+
+      <div class="layer-col">
+        <div class="layer-num">01</div>
+        <div class="layer-name">Voice Collection</div>
+        <div class="layer-sub">Physical library touchpoints</div>
+        <ul class="layer-items">
+          <li><span class="item-label">Input mode</span>Free-text community contributions at DOK</li>
+          <li><span class="item-label">Voice entity</span>id, text, keywords, theme, position, connections, similarity score</li>
+          <li><span class="item-label">Storage</span>Currently MockData; designed for local persistence</li>
+        </ul>
+      </div>
+
+      <div class="layer-col">
+        <div class="layer-num">02</div>
+        <div class="layer-name">SLM Processing</div>
+        <div class="layer-sub">On-premise inference & clustering</div>
+        <ul class="layer-items">
+          <li><span class="item-label">Theme extraction</span>Cosine similarity on sentence embeddings (threshold: 0.75)</li>
+          <li><span class="item-label">Catalogue matching</span>Theme → Book collection via vector store</li>
+          <li><span class="item-label">Connection mapping</span>Cross-voice similarity edges</li>
+          <li><span class="item-label">Runtime</span>llama.cpp → LLM.swift → SwiftUI</li>
+        </ul>
+      </div>
+
+      <div class="layer-col">
+        <div class="layer-num">03</div>
+        <div class="layer-name">Garden Visualization</div>
+        <div class="layer-sub">Living metaphor for collective voice</div>
+        <ul class="layer-items">
+          <li><span class="item-label">Flower beds</span>Themed clusters (Loneliness, Sustainability, Unclustered)</li>
+          <li><span class="item-label">Root network</span>Connection lines showing voice relationships</li>
+          <li><span class="item-label">Node sizing</span>Proportional to similarity score</li>
+          <li><span class="item-label">Filtering</span>Theme capsules with animated transitions</li>
+        </ul>
+      </div>
+
+      <div class="layer-col">
+        <div class="layer-num">04</div>
+        <div class="layer-name">Community Layer</div>
+        <div class="layer-sub">Browse, contribute, shape</div>
+        <ul class="layer-items">
+          <li><span class="item-label">Browse</span>Explore voices, connections, and books by theme</li>
+          <li><span class="item-label">Contribute</span>Add voices to the garden via DOK touchpoints</li>
+          <li><span class="item-label">Shape</span>Edit prompts, split/merge clusters, flag for review</li>
+        </ul>
+      </div>
+
+      <div class="layer-col">
+        <div class="layer-num">05</div>
+        <div class="layer-name">Transparency &amp; Control</div>
+        <div class="layer-sub">Feedback loop</div>
+        <ul class="layer-items">
+          <li><span class="item-label">Why? tab</span>Explains clustering rationale per theme</li>
+          <li><span class="item-label">Control tab</span>Editable system prompts, action buttons</li>
+          <li><span class="item-label">Fine-tune queue</span>Community prompt changes queue re-clustering</li>
+          <li><span class="item-label">Thresholds</span>Auto-group ≥0.75, review 0.60–0.75, uncluster &lt;0.60</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Community Control Mechanisms -->
+  <div class="mechanisms">
+    <div class="section-title">Community Control Mechanisms</div>
+    <div class="mech-grid">
+
+      <div class="mech-card">
+        <div class="mech-num">Mechanism 01</div>
+        <div class="mech-name">Theme Curation</div>
+        <div class="mech-desc">Community members decide which themes exist, which voices belong to them, and how clusters are split or merged.</div>
+        <div class="mech-maps"><span>Maps to →</span> vector store weighting</div>
+      </div>
+
+      <div class="mech-card">
+        <div class="mech-num">Mechanism 02</div>
+        <div class="mech-name">Knowledge Steering</div>
+        <div class="mech-desc">The community determines which books and sources the system retrieves and recommends for each theme.</div>
+        <div class="mech-maps"><span>Maps to →</span> RAG retrieval sources</div>
+      </div>
+
+      <div class="mech-card">
+        <div class="mech-num">Mechanism 03</div>
+        <div class="mech-name">Behavior Rules</div>
+        <div class="mech-desc">Editable system prompts let community moderators set the tone, thresholds, and priorities of the model's clustering behavior.</div>
+        <div class="mech-maps"><span>Maps to →</span> system prompt registry</div>
+      </div>
+
+      <div class="mech-card">
+        <div class="mech-num">Mechanism 04</div>
+        <div class="mech-name">Output Review</div>
+        <div class="mech-desc">Voices in the 0.60–0.75 similarity range are flagged for community review rather than auto-assigned. Corrections feed fine-tuning.</div>
+        <div class="mech-maps"><span>Maps to →</span> fine-tune queue</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Infrastructure Pipeline -->
+  <div class="infra">
+    <div class="section-title">Infrastructure &amp; Model Pipeline</div>
+    <div class="infra-flow">
+
+      <div class="infra-node">
+        <div class="infra-label">Training</div>
+        <div class="infra-name">Leesplank_Noot</div>
+        <div class="infra-detail">Fine-tuning pipeline for Dutch text simplification. Supports Granite, EuroLLM, and LLaMA architectures with SARI benchmark evaluation across multiple runs.</div>
+        <div>
+          <span class="infra-tech-tag">Python</span>
+          <span class="infra-tech-tag">HuggingFace</span>
+          <span class="infra-tech-tag">TRL</span>
+        </div>
+      </div>
+
+      <div class="infra-arrow">→</div>
+
+      <div class="infra-node">
+        <div class="infra-label">Models</div>
+        <div class="infra-name">Local GGUF Weights</div>
+        <div class="infra-detail">Two quantized models stored on-device: leesplank-eurollm-1.7b.gguf (1.7GB, text simplification) and smollm3-3b-q8_0.gguf (3.3GB, general-purpose).</div>
+        <div>
+          <span class="infra-tech-tag">GGUF format</span>
+          <span class="infra-tech-tag">On-premise</span>
+        </div>
+      </div>
+
+      <div class="infra-arrow">→</div>
+
+      <div class="infra-node">
+        <div class="infra-label">Runtime</div>
+        <div class="infra-name">llama.cpp → LLM.swift</div>
+        <div class="infra-detail">C++ inference engine wrapped in a Swift package. Provides the LLM observable class used by LeesplankApp for streaming token generation with ChatML templating.</div>
+        <div>
+          <span class="infra-tech-tag">C++</span>
+          <span class="infra-tech-tag">Swift Package</span>
+        </div>
+      </div>
+
+      <div class="infra-arrow">→</div>
+
+      <div class="infra-node">
+        <div class="infra-label">Interface</div>
+        <div class="infra-name">SwiftUI Applications</div>
+        <div class="infra-detail">Two native macOS apps: VoiceGarden (visualization & community control) and LeesplankApp (chat & text simplification). Both target macOS 14+.</div>
+        <div>
+          <span class="infra-tech-tag">SwiftUI</span>
+          <span class="infra-tech-tag">macOS 14</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Data Entities -->
+  <div class="data-model">
+    <div class="section-title">Core Data Entities</div>
+    <div class="entity-grid">
+
+      <div class="entity-card">
+        <div class="entity-header">
+          <span class="entity-dot" style="background:var(--leaf)"></span>
+          <span class="entity-name">Idea (Voice)</span>
+        </div>
+        <div class="entity-fields">
+          <div class="entity-field"><span class="field-name">id</span><span class="field-type">String</span></div>
+          <div class="entity-field"><span class="field-name">text</span><span class="field-type">String</span></div>
+          <div class="entity-field"><span class="field-name">position</span><span class="field-type">CGPoint</span></div>
+          <div class="entity-field"><span class="field-name">theme</span><span class="field-type">IdeaTheme</span></div>
+          <div class="entity-field"><span class="field-name">connections</span><span class="field-type">[String]</span></div>
+          <div class="entity-field"><span class="field-name">keywords</span><span class="field-type">[String]</span></div>
+          <div class="entity-field"><span class="field-name">similarityScore</span><span class="field-type">Double</span></div>
+        </div>
+      </div>
+
+      <div class="entity-card">
+        <div class="entity-header">
+          <span class="entity-dot" style="background:var(--petal-red)"></span>
+          <span class="entity-name">IdeaTheme</span>
+        </div>
+        <div class="entity-fields">
+          <div class="entity-field"><span class="field-name">label</span><span class="field-type">String</span></div>
+          <div class="entity-field"><span class="field-name">color</span><span class="field-type">Color</span></div>
+          <div class="entity-field"><span class="field-name">clusteringReason</span><span class="field-type">String</span></div>
+          <div class="entity-field"><span class="field-name">systemPrompt</span><span class="field-type">String</span></div>
+          <div class="entity-field" style="border-top:1px dotted rgba(0,0,0,0.08); margin-top:6px; padding-top:8px;">
+            <span class="field-name" style="color:var(--text-light); font-style: italic;">Cases: loneliness, sustainability, unclustered</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="entity-card">
+        <div class="entity-header">
+          <span class="entity-dot" style="background:var(--petal-blue)"></span>
+          <span class="entity-name">Book</span>
+        </div>
+        <div class="entity-fields">
+          <div class="entity-field"><span class="field-name">id</span><span class="field-type">UUID</span></div>
+          <div class="entity-field"><span class="field-name">title</span><span class="field-type">String</span></div>
+          <div class="entity-field"><span class="field-name">author</span><span class="field-type">String</span></div>
+          <div class="entity-field"><span class="field-name">coverColor</span><span class="field-type">Color</span></div>
+          <div class="entity-field"><span class="field-name">theme</span><span class="field-type">IdeaTheme</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Garden Metaphor Mapping -->
+  <div class="metaphor">
+    <div class="section-title">Garden Metaphor ⇄ Technical Mapping</div>
+    <div class="metaphor-grid">
+      <div class="metaphor-col">
+        <div class="metaphor-col-title" style="color: var(--leaf);">Garden Metaphor</div>
+        <div class="metaphor-row">Flower beds</div>
+        <div class="metaphor-row">Individual flowers</div>
+        <div class="metaphor-row">Root network</div>
+        <div class="metaphor-row">Soil conditions</div>
+        <div class="metaphor-row">Pruning / grafting</div>
+        <div class="metaphor-row">Seeds (unclustered)</div>
+        <div class="metaphor-row">Gardener role</div>
+      </div>
+      <div class="metaphor-center">
+        <div class="metaphor-arrow-row">⇄</div>
+        <div class="metaphor-arrow-row">⇄</div>
+        <div class="metaphor-arrow-row">⇄</div>
+        <div class="metaphor-arrow-row">⇄</div>
+        <div class="metaphor-arrow-row">⇄</div>
+        <div class="metaphor-arrow-row">⇄</div>
+        <div class="metaphor-arrow-row">⇄</div>
+      </div>
+      <div class="metaphor-col">
+        <div class="metaphor-col-title" style="color: var(--root);">Technical Implementation</div>
+        <div class="metaphor-row">Theme clusters (vector similarity groups)</div>
+        <div class="metaphor-row">Individual community voices (Idea nodes)</div>
+        <div class="metaphor-row">Connection edges (cosine similarity links)</div>
+        <div class="metaphor-row">System prompts &amp; clustering thresholds</div>
+        <div class="metaphor-row">Split/merge cluster actions in Control tab</div>
+        <div class="metaphor-row">Voices below 0.60 threshold, pending review</div>
+        <div class="metaphor-row">Community moderator with prompt editing access</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <div class="footer-left">
+    Civic GenAI — Project ExP<br>
+    Tiancheng Xi &amp; Cindy Meng &middot; MSc Design for Interaction, TU Delft<br>
+    Mentor: Kars Alfrink &middot; External Partner: DOK Library, Delft
+  </div>
+  <div class="footer-right">
+    Information Architecture<br>
+    April 2026
+  </div>
+</div>
+
+</body>
+</html>
