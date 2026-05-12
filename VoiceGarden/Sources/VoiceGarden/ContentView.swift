@@ -3,9 +3,6 @@ import SwiftUI
 @Observable
 final class GardenState {
     var selectedTheme: IdeaTheme?
-    var selectedIdea: Idea?
-    var hoveredIdea: Idea?
-    var themeChooserIdea: Idea?   // non-nil when showing multi-theme picker
     var activeTab: DetailTab = .books
 
     // Mutable data (community can curate)
@@ -21,21 +18,19 @@ final class GardenState {
     // Fine-tuning training data from community edits
     var trainingEdits: [TrainingEdit] = []
 
-    // Pipeline controls (global — same for all themes)
-    var clusteringPrompt: String = SystemPrompts.clustering
+    // Pipeline knobs (driven by the Planter / Gardener sliders).
+    // The technical values are consumed by the SmolLM-backed clustering and
+    // by Open-Library book ranking.
     var clusteringThreshold: Double = 0.45
     var clusteringTemperature: Double = 0.2
-    var bookPrompt: String = SystemPrompts.bookRecommendation
     var bookTemperature: Double = 0.4
     var pendingFineTune: Bool = false
     var selectedBook: Book?
 
-    // ── Garden Metaphor Mode ──
-    /// Toggles the botanical garden visualization.
-    var isGardenMode: Bool = false
+    // ── Garden Metaphor controls ──
     /// Planter Expertise (1..10) — controls clustering granularity.
     /// Low (Amateur) → few broad clusters · High (Professional) → many micro-clusters.
-    /// Drives `clusteringThreshold` when in garden mode.
+    /// Drives `clusteringThreshold`.
     var planterExpertise: Double = 5.0 {
         didSet {
             // Map 1..10 → 0.20..0.85 (more expertise = stricter threshold = smaller clusters)
@@ -68,14 +63,6 @@ final class GardenState {
     var slmIsTagging: Bool = false
     /// Increments when a clustering parameter changes — used to debounce recluster.
     var slmReclusterTrigger: Int = 0
-
-    // Canvas pan
-    var canvasOffset: CGSize = .zero
-    var canvasDragOffset: CGSize = .zero   // live drag delta
-    var totalCanvasOffset: CGSize {
-        CGSize(width: canvasOffset.width + canvasDragOffset.width,
-               height: canvasOffset.height + canvasDragOffset.height)
-    }
 
     // MARK: - Helpers
 
@@ -541,26 +528,8 @@ struct ContentView: View {
     var body: some View {
         @Bindable var state = state
         HStack(spacing: 0) {
-            ZStack(alignment: .bottomLeading) {
-                // Canvas — switch between network and garden
-                Group {
-                    if state.isGardenMode {
-                        GardenCanvasView(state: state)
-                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                    } else {
-                        IdeaMapView(state: state)
-                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                    }
-                }
-                // Floating mode toggle (bottom-left)
-                ModeToggleButton(isGarden: state.isGardenMode) {
-                    withAnimation(.spring(response: 0.55, dampingFraction: 0.72)) {
-                        state.isGardenMode.toggle()
-                    }
-                }
-                .padding(20)
-            }
-            .frame(minWidth: 450)
+            GardenCanvasView(state: state)
+                .frame(minWidth: 450)
 
             if state.selectedTheme != nil {
                 DetailPanel(state: state)
@@ -570,48 +539,5 @@ struct ContentView: View {
         }
         .animation(.easeInOut(duration: 0.35), value: state.selectedTheme)
         .frame(minWidth: 800, minHeight: 520)
-    }
-}
-
-// MARK: - Mode toggle button
-
-private struct ModeToggleButton: View {
-    let isGarden: Bool
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: isGarden ? "leaf.fill" : "network")
-                    .font(.system(size: 13, weight: .semibold))
-                    .symbolRenderingMode(.hierarchical)
-                Text(isGarden ? "Garden" : "Network")
-                    .font(.system(size: 11, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14).padding(.vertical, 9)
-            .background(
-                Capsule()
-                    .fill(isGarden
-                          ? LinearGradient(
-                              colors: [Color(red: 0.40, green: 0.62, blue: 0.32),
-                                       Color(red: 0.55, green: 0.72, blue: 0.38)],
-                              startPoint: .topLeading, endPoint: .bottomTrailing)
-                          : LinearGradient(
-                              colors: [Color(red: 0.32, green: 0.42, blue: 0.68),
-                                       Color(red: 0.45, green: 0.55, blue: 0.78)],
-                              startPoint: .topLeading, endPoint: .bottomTrailing))
-            )
-            .shadow(color: (isGarden ? Color.green : Color.blue).opacity(0.25),
-                    radius: isHovered ? 10 : 6, y: 2)
-            .scaleEffect(isHovered ? 1.04 : 1.0)
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .help(isGarden
-              ? "Switch to network view (graph of ideas, themes, books)"
-              : "Switch to garden view (botanical metaphor)")
-        .animation(.easeInOut(duration: 0.18), value: isHovered)
     }
 }

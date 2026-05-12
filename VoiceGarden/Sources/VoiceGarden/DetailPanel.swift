@@ -474,10 +474,8 @@ private struct BookFetchStatusBadge: View {
 
 // MARK: - Control Tab (Pipeline View)
 
-private let pipelineGrey  = Color(red: 0.55, green: 0.55, blue: 0.52)
-private let pipelineModel = Color(red: 0.32, green: 0.42, blue: 0.68)
-private let pipelineBook  = Color(red: 0.25, green: 0.52, blue: 0.45)
-private let pipelineFT    = Color(red: 0.65, green: 0.45, blue: 0.20)
+private let pipelineGrey = Color(red: 0.55, green: 0.55, blue: 0.52)
+private let pipelineFT   = Color(red: 0.65, green: 0.45, blue: 0.20)
 
 private struct ControlTab: View {
     @Bindable var state: GardenState
@@ -488,22 +486,13 @@ private struct ControlTab: View {
     @State private var isRerecommending = false
 
     private var voiceCount: Int { state.ideas.count }
-    private var themedIdeas: [Idea] { state.ideasForTheme(theme) }
-    private var themedVoices: Int { themedIdeas.count }
-    private var currentBooks: [Book] { state.books.filter { $0.theme == theme } }
     private var totalBooks: Int { state.books.count }
-
-    // Ideas NOT in this theme (candidates for adding)
-    private var unthemedIdeas: [Idea] {
-        let themedIDs = Set(themedIdeas.map(\.id))
-        return state.ideas.filter { !themedIDs.contains($0.id) }
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
 
             // Explainer
-            Text("The pipeline below shows how raw community voices become themed book collections. The model discovers themes on its own — edit the prompts and parameters to steer its behaviour.")
+            Text("The pipeline below shows how reading interests become themed book collections. Adjust the Planter and Gardener to steer the model.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -535,123 +524,92 @@ private struct ControlTab: View {
 
             PipelineArrow()
 
-            if state.isGardenMode {
-                // ── Garden mode: Planter (Stage 2) → Gardener (Stage 3) ──
+            // Stage 2 — The Planter (clustering granularity)
+            PipelineStage(
+                number: 2,
+                title: "The Planter",
+                subtitle: "Clustering granularity",
+                color: plantBrown,
+                icon: "person.fill.badge.plus"
+            ) {
+                VStack(alignment: .leading, spacing: 10) {
+                    SLMControlRow(state: state)
 
-                // Stage 2 — The Planter (clustering granularity)
-                PipelineStage(
-                    number: 2,
-                    title: "The Planter",
-                    subtitle: "Clustering granularity",
-                    color: plantBrown,
-                    icon: "person.fill.badge.plus"
-                ) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        SLMControlRow(state: state)
+                    Text("The Planter decides how finely to divide reading interests into themes. A professional planter creates many specific micro-themes; an amateur sees the same garden as a few broad zones.")
+                        .font(.caption).foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                        Text("The Planter decides how finely to divide voices into themes. A professional planter creates many specific micro-themes; an amateur sees the same garden as a few broad zones.")
-                            .font(.caption).foregroundStyle(.tertiary)
-                            .fixedSize(horizontal: false, vertical: true)
+                    PlanterSlider(value: $state.planterExpertise)
+                        .onChange(of: state.planterExpertise) { _, _ in state.scheduleRecluster() }
 
-                        PlanterSlider(value: $state.planterExpertise)
-                            .onChange(of: state.planterExpertise) { _, _ in state.scheduleRecluster() }
-
-                        HStack(spacing: 8) {
-                            PipelineAction(label: state.slmState == .ready ? "Re-plant (SLM)" : "Re-plant",
-                                           icon: "arrow.clockwise",
-                                           color: plantBrown,
-                                           isLoading: isReclustering || state.slmIsClustering) {
-                                Task {
-                                    isReclustering = true
-                                    await state.reclusterWithSLM()
-                                    isReclustering = false
-                                }
+                    HStack(spacing: 8) {
+                        PipelineAction(label: state.slmState == .ready ? "Re-plant (SLM)" : "Re-plant",
+                                       icon: "arrow.clockwise",
+                                       color: plantBrown,
+                                       isLoading: isReclustering || state.slmIsClustering) {
+                            Task {
+                                isReclustering = true
+                                await state.reclusterWithSLM()
+                                isReclustering = false
                             }
-                            PipelineAction(label: state.slmIsTagging ? "Tagging…" : "Re-tag with SLM",
-                                           icon: "tag",
-                                           color: plantBrown,
-                                           isLoading: state.slmIsTagging) {
-                                Task { await state.regenerateAllTags(all: true) }
-                            }
-                            .disabled(state.slmState != .ready)
                         }
-                    }
-                    .task(id: state.slmReclusterTrigger) {
-                        if state.slmReclusterTrigger == 0 { return }
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
-                        if Task.isCancelled { return }
-                        await state.reclusterWithSLM()
+                        PipelineAction(label: state.slmIsTagging ? "Tagging…" : "Re-tag with SLM",
+                                       icon: "tag",
+                                       color: plantBrown,
+                                       isLoading: state.slmIsTagging) {
+                            Task { await state.regenerateAllTags(all: true) }
+                        }
+                        .disabled(state.slmState != .ready)
                     }
                 }
+                .task(id: state.slmReclusterTrigger) {
+                    if state.slmReclusterTrigger == 0 { return }
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    if Task.isCancelled { return }
+                    await state.reclusterWithSLM()
+                }
+            }
 
-                PipelineArrow()
+            PipelineArrow()
 
-                // Stage 3 — The Gardener (climate / book variation)
-                PipelineStage(
-                    number: 3,
-                    title: "The Gardener",
-                    subtitle: "Climate & flower variation",
-                    color: warmPink,
-                    icon: "thermometer.sun.fill"
-                ) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("The Gardener controls the warmth of the model. A cold climate keeps blooms uniform and on-topic; a tropical climate causes serendipitous mutations — surprising, cross-disciplinary book picks.")
-                            .font(.caption).foregroundStyle(.tertiary)
-                            .fixedSize(horizontal: false, vertical: true)
+            // Stage 3 — The Gardener (climate / book variation)
+            PipelineStage(
+                number: 3,
+                title: "The Gardener",
+                subtitle: "Climate & flower variation",
+                color: warmPink,
+                icon: "thermometer.sun.fill"
+            ) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("The Gardener controls the warmth of the model. A cold climate keeps blooms uniform and on-topic; a tropical climate causes serendipitous mutations — surprising, cross-disciplinary book picks.")
+                        .font(.caption).foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                        GardenerSlider(value: $state.gardenerClimate)
-                            .onChange(of: state.gardenerClimate) { _, _ in
-                                // Climate also drives book recommendation temperature
-                                state.bookTemperature = state.gardenerClimate
-                                state.scheduleRecluster()
-                            }
+                    GardenerSlider(value: $state.gardenerClimate)
+                        .onChange(of: state.gardenerClimate) { _, _ in
+                            // Climate also drives book recommendation temperature
+                            state.bookTemperature = state.gardenerClimate
+                            state.scheduleRecluster()
+                        }
 
-                        HStack(spacing: 8) {
-                            PipelineAction(label: "Re-bloom", icon: "leaf.arrow.triangle.circlepath",
-                                           color: warmPink, isLoading: isRerecommending) {
-                                Task {
-                                    isRerecommending = true
-                                    for theme in IdeaTheme.allCases {
-                                        await state.fetchBooksFromOpenLibrary(for: theme, force: true)
-                                    }
-                                    isRerecommending = false
+                    HStack(spacing: 8) {
+                        PipelineAction(label: "Re-bloom", icon: "leaf.arrow.triangle.circlepath",
+                                       color: warmPink, isLoading: isRerecommending) {
+                            Task {
+                                isRerecommending = true
+                                for theme in IdeaTheme.allCases {
+                                    await state.fetchBooksFromOpenLibrary(for: theme, force: true)
                                 }
+                                isRerecommending = false
                             }
                         }
                     }
-                }
-            } else {
-                // ── Network mode: simplified — only voices, themes, books, feedback ──
-
-                // Stage 2 — Theme Curation (editable voices)
-                PipelineStage(
-                    number: 2,
-                    title: theme.label,
-                    subtitle: "\(themedVoices) voices · editable by community",
-                    color: theme.color,
-                    icon: "tag"
-                ) {
-                    ThemeCurationEditor(state: state, theme: theme,
-                                        themedIdeas: themedIdeas, unthemedIdeas: unthemedIdeas)
-                }
-
-                PipelineArrow()
-
-                // Stage 3 — Book Collection (editable books)
-                PipelineStage(
-                    number: 3,
-                    title: "Book Collection — \(theme.label)",
-                    subtitle: "\(currentBooks.count) books · editable by community",
-                    color: pipelineBook,
-                    icon: "books.vertical"
-                ) {
-                    BookCollectionEditor(state: state, theme: theme)
                 }
             }
 
             PipelineArrow(dashed: true)
 
-            // ── Final stage: Fine-tuning Feedback (Stage 4 in both modes) ──
+            // ── Stage 4: Fine-tuning Feedback ──
             PipelineStage(
                 number: 4,
                 title: "Fine-tuning Feedback",
@@ -739,192 +697,9 @@ private struct ControlTab: View {
     }
 }
 
-// MARK: - Book Collection Editor (community-facing)
-
-private struct BookCollectionEditor: View {
-    @Bindable var state: GardenState
-    let theme: IdeaTheme
-
-    @State private var showAddSheet = false
-    @State private var editingBookID: UUID?
-
-    private var books: [Book] { state.books.filter { $0.theme == theme } }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(books) { book in
-                let isEditing = editingBookID == book.id
-                BookEditorRow(
-                    book: binding(for: book.id),
-                    theme: theme,
-                    isEditing: isEditing,
-                    onEdit: { editingBookID = isEditing ? nil : book.id },
-                    onDelete: { withAnimation { state.books.removeAll { $0.id == book.id } } }
-                )
-            }
-
-            // Add book button
-            Button {
-                let newBook = Book(
-                    title: "New Book",
-                    author: "Author",
-                    coverColor: theme.color.opacity(0.6),
-                    theme: theme,
-                    annotation: "Add your reason for including this book."
-                )
-                withAnimation {
-                    state.books.append(newBook)
-                    editingBookID = newBook.id
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 14))
-                    Text("Add a book")
-                        .font(.system(size: 11, weight: .medium))
-                }
-                .foregroundStyle(pipelineBook)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity)
-                .background(pipelineBook.opacity(0.06))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(pipelineBook.opacity(0.15), style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
-                }
-            }
-            .buttonStyle(.plain)
-
-            Text("Community members and staff can add, remove, and annotate books. Annotations become fine-tuning data.")
-                .font(.caption).foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func binding(for id: UUID) -> Binding<Book> {
-        Binding(
-            get: { state.books.first { $0.id == id } ?? Book(title: "", author: "", coverColor: .gray, theme: theme) },
-            set: { newValue in
-                if let idx = state.books.firstIndex(where: { $0.id == id }) {
-                    state.books[idx] = newValue
-                }
-            }
-        )
-    }
-}
-
-private struct BookEditorRow: View {
-    @Binding var book: Book
-    let theme: IdeaTheme
-    let isEditing: Bool
-    let onEdit: () -> Void
-    let onDelete: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Book header — always visible
-            HStack(spacing: 10) {
-                ZStack {
-                    if let url = book.coverURL {
-                        AsyncImage(url: url) { phase in
-                            switch phase {
-                            case .success(let image):
-                                image.resizable().aspectRatio(contentMode: .fill)
-                            default:
-                                Rectangle().fill(book.coverColor)
-                            }
-                        }
-                    } else {
-                        Rectangle().fill(book.coverColor)
-                    }
-                }
-                .frame(width: 30, height: 42)
-                .clipShape(RoundedRectangle(cornerRadius: 4))
-                .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    if isEditing {
-                        TextField("Title", text: $book.title)
-                            .font(.system(size: 12, weight: .semibold))
-                            .textFieldStyle(.plain)
-                        TextField("Author", text: $book.author)
-                            .font(.system(size: 10))
-                            .textFieldStyle(.plain)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text(book.title)
-                            .font(.system(size: 12, weight: .semibold))
-                            .lineLimit(1)
-                        Text(book.author)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer()
-
-                // Edit / Delete buttons
-                HStack(spacing: 4) {
-                    Button(action: onEdit) {
-                        Image(systemName: isEditing ? "checkmark.circle.fill" : "pencil")
-                            .font(.system(size: 12))
-                            .foregroundStyle(isEditing ? .green : .secondary)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button(action: onDelete) {
-                        Image(systemName: "trash")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.red.opacity(0.6))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            // Annotation — always visible but only editable when editing
-            if isEditing {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("ANNOTATION")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.tertiary)
-                        .textCase(.uppercase)
-                    TextField("Why should this book be here?", text: $book.annotation, axis: .vertical)
-                        .font(.system(size: 10))
-                        .lineLimit(2...4)
-                        .textFieldStyle(.plain)
-                        .padding(6)
-                        .background(Color(red: 0.97, green: 0.97, blue: 0.96))
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
-                }
-                .padding(.top, 8)
-                .padding(.leading, 40)
-            } else if !book.annotation.isEmpty {
-                Text(book.annotation)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .padding(.top, 4)
-                    .padding(.leading, 40)
-            }
-        }
-        .padding(10)
-        .background(isEditing ? pipelineBook.opacity(0.03) : Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(
-                    isEditing ? pipelineBook.opacity(0.3) : Color.secondary.opacity(0.1),
-                    lineWidth: 1
-                )
-        }
-        .animation(.easeInOut(duration: 0.2), value: isEditing)
-    }
-}
-
 // MARK: - Garden Metaphor Sliders
 
 private let plantBrown = Color(red: 0.55, green: 0.40, blue: 0.25)
-private let plantGreen = Color(red: 0.40, green: 0.62, blue: 0.32)
 private let warmPink   = Color(red: 0.92, green: 0.58, blue: 0.45)
 private let coolBlue   = Color(red: 0.36, green: 0.58, blue: 0.78)
 
@@ -1317,30 +1092,6 @@ private struct DashedLine: Shape {
     }
 }
 
-private struct PromptEditor: View {
-    let label: String
-    @Binding var text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .textCase(.uppercase)
-            TextEditor(text: $text)
-                .font(.system(size: 11, design: .monospaced))
-                .frame(minHeight: 80)
-                .padding(8)
-                .background(Color(red: 0.97, green: 0.97, blue: 0.96))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(Color.secondary.opacity(0.15), lineWidth: 1)
-                }
-        }
-    }
-}
-
 private struct ParameterSlider: View {
     let label: String
     @Binding var value: Double
@@ -1420,407 +1171,3 @@ private struct PipelineAction: View {
     }
 }
 
-// MARK: - Theme Curation Editor (Stage 3 — community-editable voices)
-
-private struct ThemeCurationEditor: View {
-    @Bindable var state: GardenState
-    let theme: IdeaTheme
-    let themedIdeas: [Idea]
-    let unthemedIdeas: [Idea]
-
-    @State private var editingIdeaID: String?
-    @State private var newKeyword: String = ""
-    @State private var showAddVoice = false
-    @State private var isRecalc = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // Clustering reason
-            Text(theme.clusteringReason)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            // Voice list — editable
-            ForEach(themedIdeas) { idea in
-                VoiceEditorRow(
-                    idea: state.ideaBinding(for: idea.id),
-                    theme: theme,
-                    ideaThemes: state.themes(for: idea),
-                    isEditing: editingIdeaID == idea.id,
-                    slmReady: state.slmState == .ready,
-                    isTagging: state.slmIsTagging,
-                    newKeyword: editingIdeaID == idea.id ? $newKeyword : .constant(""),
-                    onEdit: {
-                        if editingIdeaID == idea.id {
-                            editingIdeaID = nil
-                            newKeyword = ""
-                        } else {
-                            editingIdeaID = idea.id
-                            newKeyword = ""
-                        }
-                    },
-                    onRemove: {
-                        withAnimation {
-                            state.removeIdea(idea.id, from: theme)
-                            editingIdeaID = nil
-                        }
-                    },
-                    onAddKeyword: { kw in
-                        if let idx = state.ideas.firstIndex(where: { $0.id == idea.id }) {
-                            state.ideas[idx].keywords.append(kw)
-                            state.trainingEdits.append(TrainingEdit(
-                                kind: .keywordAdded, ideaID: idea.id, theme: theme,
-                                detail: "Added '\(kw)' to \(idea.id)"))
-                            state.pendingFineTune = true
-                        }
-                        newKeyword = ""
-                    },
-                    onRemoveKeyword: { kw in
-                        if let idx = state.ideas.firstIndex(where: { $0.id == idea.id }) {
-                            state.ideas[idx].keywords.removeAll { $0 == kw }
-                            state.trainingEdits.append(TrainingEdit(
-                                kind: .keywordRemoved, ideaID: idea.id, theme: theme,
-                                detail: "Removed '\(kw)' from \(idea.id)"))
-                            state.pendingFineTune = true
-                        }
-                    },
-                    onAnnotationChanged: { annotation in
-                        if let idx = state.ideas.firstIndex(where: { $0.id == idea.id }) {
-                            state.ideas[idx].userAnnotation = annotation
-                            state.trainingEdits.append(TrainingEdit(
-                                kind: .annotationEdited, ideaID: idea.id, theme: theme,
-                                detail: "Annotated \(idea.id): \(annotation.prefix(40))…"))
-                            state.pendingFineTune = true
-                        }
-                    },
-                    onRegenerateTags: {
-                        Task { await state.regenerateTags(for: idea.id) }
-                    }
-                )
-            }
-
-            // Add voice to theme
-            if showAddVoice {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("ADD VOICE TO THEME")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.tertiary)
-                    if unthemedIdeas.isEmpty {
-                        Text("All voices are already in this theme.")
-                            .font(.caption).foregroundStyle(.tertiary)
-                    } else {
-                        ForEach(unthemedIdeas.prefix(8)) { idea in
-                            Button {
-                                withAnimation {
-                                    state.addIdea(idea.id, to: theme)
-                                    if unthemedIdeas.count <= 1 { showAddVoice = false }
-                                }
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "plus.circle")
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(theme.color)
-                                    Text(idea.text)
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(.primary)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.leading)
-                                    Spacer()
-                                    Text(idea.source.rawValue)
-                                        .font(.system(size: 8))
-                                        .foregroundStyle(.tertiary)
-                                }
-                                .padding(8)
-                                .background(theme.color.opacity(0.03))
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .strokeBorder(theme.color.opacity(0.1), lineWidth: 0.5)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    Button { showAddVoice = false } label: {
-                        Text("Done").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(8)
-                .background(theme.color.opacity(0.02))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(theme.color.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
-                }
-            } else {
-                Button { showAddVoice = true } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus.circle.fill").font(.system(size: 14))
-                        Text("Add a voice to this theme").font(.system(size: 11, weight: .medium))
-                    }
-                    .foregroundStyle(theme.color)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .background(theme.color.opacity(0.06))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(theme.color.opacity(0.15), style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-
-            // Actions
-            HStack(spacing: 8) {
-                PipelineAction(label: "Recalculate similarity", icon: "arrow.clockwise",
-                               color: theme.color, isLoading: isRecalc) {
-                    Task {
-                        isRecalc = true
-                        await state.recalculateSimilarity(for: theme)
-                        isRecalc = false
-                    }
-                }
-                PipelineAction(label: "Split", icon: "arrow.branch", color: .orange)
-                PipelineAction(label: "Merge", icon: "arrow.triangle.merge", color: .purple)
-            }
-
-            // Transparency
-            HStack(spacing: 6) {
-                Image(systemName: "eye").font(.system(size: 9)).foregroundStyle(.tertiary)
-                Text("Edits to keywords, annotations, and voice membership are stored as fine-tuning training data")
-                    .font(.system(size: 9)).foregroundStyle(.tertiary)
-            }
-            .padding(.top, 2)
-        }
-    }
-}
-
-// MARK: - Voice Editor Row (interactive)
-
-private struct VoiceEditorRow: View {
-    @Binding var idea: Idea
-    let theme: IdeaTheme
-    let ideaThemes: Set<IdeaTheme>
-    let isEditing: Bool
-    let slmReady: Bool
-    let isTagging: Bool
-    @Binding var newKeyword: String
-    let onEdit: () -> Void
-    let onRemove: () -> Void
-    let onAddKeyword: (String) -> Void
-    let onRemoveKeyword: (String) -> Void
-    let onAnnotationChanged: (String) -> Void
-    let onRegenerateTags: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // Header: source + actions
-            HStack(spacing: 8) {
-                HStack(spacing: 3) {
-                    Image(systemName: idea.source.icon).font(.system(size: 8))
-                    Text(idea.source.rawValue).font(.system(size: 9, weight: .semibold))
-                }
-                .foregroundStyle(
-                    idea.source == .staff
-                        ? Color(red: 0.40, green: 0.36, blue: 0.56)
-                        : .secondary
-                )
-
-                if ideaThemes.count > 1 {
-                    HStack(spacing: 2) {
-                        ForEach(Array(ideaThemes).sorted(by: { $0.rawValue < $1.rawValue })) { t in
-                            Circle().fill(t.color).frame(width: 5, height: 5)
-                        }
-                        Text("multi-theme").font(.system(size: 8)).foregroundStyle(.tertiary)
-                    }
-                }
-
-                Spacer()
-
-                // Edit / Remove / Regenerate buttons
-                HStack(spacing: 4) {
-                    if slmReady {
-                        Button(action: onRegenerateTags) {
-                            if isTagging {
-                                ProgressView().controlSize(.mini)
-                            } else {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(Color(red: 0.32, green: 0.42, blue: 0.68))
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(isTagging)
-                        .help("Regenerate tags with the SLM")
-                    }
-
-                    Button(action: onEdit) {
-                        Image(systemName: isEditing ? "checkmark.circle.fill" : "pencil")
-                            .font(.system(size: 11))
-                            .foregroundStyle(isEditing ? .green : .secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help(isEditing ? "Done editing" : "Edit keywords & annotation")
-
-                    Button(action: onRemove) {
-                        Image(systemName: "xmark.circle")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.red.opacity(0.5))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Remove from this theme")
-                }
-            }
-
-            // Voice text
-            Text(idea.text)
-                .font(.callout)
-                .fixedSize(horizontal: false, vertical: true)
-
-            // Keywords — tappable to remove when editing
-            HStack(spacing: 0) {
-                FlowLayout(spacing: 4) {
-                    ForEach(idea.keywords, id: \.self) { kw in
-                        if isEditing {
-                            Button {
-                                onRemoveKeyword(kw)
-                            } label: {
-                                HStack(spacing: 3) {
-                                    Text(kw)
-                                    Image(systemName: "xmark")
-                                        .font(.system(size: 7, weight: .bold))
-                                }
-                                .font(.system(size: 9))
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(theme.color.opacity(0.12))
-                                .foregroundStyle(theme.color)
-                                .clipShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        } else {
-                            Text(kw)
-                                .font(.system(size: 9))
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(theme.color.opacity(0.08))
-                                .foregroundStyle(theme.color)
-                                .clipShape(Capsule())
-                        }
-                    }
-                }
-                Spacer()
-                Text(String(format: "%.0f%%", idea.score(for: theme) * 100))
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
-            }
-
-            // Editing section: add keyword + annotation
-            if isEditing {
-                VStack(alignment: .leading, spacing: 6) {
-                    // Add keyword
-                    HStack(spacing: 6) {
-                        TextField("Add keyword…", text: $newKeyword)
-                            .font(.system(size: 10))
-                            .textFieldStyle(.plain)
-                            .padding(5)
-                            .background(Color(red: 0.97, green: 0.97, blue: 0.96))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                            .onSubmit {
-                                let trimmed = newKeyword.trimmingCharacters(in: .whitespaces)
-                                if !trimmed.isEmpty { onAddKeyword(trimmed) }
-                            }
-                        Button {
-                            let trimmed = newKeyword.trimmingCharacters(in: .whitespaces)
-                            if !trimmed.isEmpty { onAddKeyword(trimmed) }
-                        } label: {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 14))
-                                .foregroundStyle(theme.color)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    // Annotation
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("ANNOTATION")
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.tertiary)
-                        TextField("Why does this voice belong here?", text: $idea.userAnnotation, axis: .vertical)
-                            .font(.system(size: 10))
-                            .lineLimit(2...4)
-                            .textFieldStyle(.plain)
-                            .padding(6)
-                            .background(Color(red: 0.97, green: 0.97, blue: 0.96))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                            .onChange(of: idea.userAnnotation) { _, newVal in
-                                onAnnotationChanged(newVal)
-                            }
-                    }
-                }
-                .padding(.top, 4)
-            } else if !idea.userAnnotation.isEmpty {
-                Text(idea.userAnnotation)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .padding(.top, 2)
-            }
-        }
-        .padding(10)
-        .background(isEditing ? theme.color.opacity(0.03) : Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(
-                    isEditing ? theme.color.opacity(0.3) : Color.secondary.opacity(0.1),
-                    lineWidth: 1
-                )
-        }
-        .animation(.easeInOut(duration: 0.2), value: isEditing)
-    }
-}
-
-// MARK: - Flow Layout (wrapping horizontal layout for keyword tags)
-
-private struct FlowLayout: Layout {
-    var spacing: CGFloat = 4
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let result = arrange(proposal: proposal, subviews: subviews)
-        return result.size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let result = arrange(proposal: proposal, subviews: subviews)
-        for (index, offset) in result.offsets.enumerated() {
-            subviews[index].place(at: CGPoint(x: bounds.minX + offset.x, y: bounds.minY + offset.y),
-                                  proposal: .unspecified)
-        }
-    }
-
-    private func arrange(proposal: ProposedViewSize, subviews: Subviews) -> (offsets: [CGPoint], size: CGSize) {
-        let maxWidth = proposal.width ?? .infinity
-        var offsets: [CGPoint] = []
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        var maxX: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x + size.width > maxWidth && x > 0 {
-                x = 0
-                y += rowHeight + spacing
-                rowHeight = 0
-            }
-            offsets.append(CGPoint(x: x, y: y))
-            rowHeight = max(rowHeight, size.height)
-            x += size.width + spacing
-            maxX = max(maxX, x)
-        }
-
-        return (offsets, CGSize(width: maxX, height: y + rowHeight))
-    }
-}

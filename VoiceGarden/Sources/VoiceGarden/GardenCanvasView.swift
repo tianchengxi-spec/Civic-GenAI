@@ -496,7 +496,6 @@ private struct LowerNutrients: View {
                 }
             }
             .onTapGesture {
-                state.selectedIdea = idea
                 state.selectedTheme = cluster.primaryTheme
             }
             .position(pos)
@@ -929,7 +928,6 @@ private struct ClusterChipBar: View {
             ) {
                 withAnimation(.easeInOut(duration: 0.3)) {
                     state.selectedTheme = nil
-                    state.selectedIdea = nil
                 }
             }
 

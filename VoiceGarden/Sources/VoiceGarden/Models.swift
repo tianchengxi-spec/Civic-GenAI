@@ -71,49 +71,6 @@ enum IdeaTheme: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Global Prompts (shared across all themes)
-
-struct SystemPrompts {
-    static let clustering = """
-        You are a community voice clustering assistant for DOK Library Delft.
-
-        You will receive a collection of raw community voices — short texts \
-        submitted by residents and library staff. Your task is to:
-
-        1. Discover natural groupings (themes) among the voices based on \
-           semantic similarity, emotional tone, and shared concerns.
-        2. Name each discovered theme with a short, human-readable label.
-        3. Assign each voice to one or more themes, with a confidence score.
-        4. Every voice must belong to at least one theme — create new themes \
-           as needed so no voice is left unassigned.
-
-        Rules:
-        - Do NOT use predefined categories. Let themes emerge from the data.
-        - Prioritise emotional resonance and lived experience over keywords.
-        - A single voice may belong to multiple themes if it bridges concerns.
-        - Always preserve the original voice text — never paraphrase or edit.
-        - Report cosine similarity scores for transparency.
-        """
-
-    static let bookRecommendation = """
-        You are a book recommendation assistant for DOK Library Delft.
-
-        You will receive a theme (with its label and the community voices \
-        that belong to it). Your task is to recommend books from the \
-        library's catalogue that resonate with the voices in this theme.
-
-        Rules:
-        - Match books to the emotional and practical needs expressed in \
-          the voices, not just topic keywords.
-        - Include both Dutch and English language titles.
-        - Mix fiction and non-fiction, practical guides and reflective works.
-        - Prefer books already in the DOK collection. Suggest acquisitions \
-          only if there is a clear gap.
-        - For each recommendation, briefly explain why it connects to the \
-          community voices (1 sentence).
-        """
-}
-
 // MARK: - Connection (theme lives on the edge, not the node)
 
 struct Connection: Identifiable {
